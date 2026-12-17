@@ -34,3 +34,11 @@ Firebase 參考：[Google sign-in](https://firebase.google.com/docs/auth/web/goo
 LINE 內點擊不帶參數的大廳網址，會在載入 Firebase 前顯示外部開啟提示並嘗試 Chrome。Android 使用 intent，iPhone 使用 Chrome scheme；1.5 秒後若尚未切換，改用附有 `openExternalBrowser=1` 的原網址。已有此標記不自動重跳，保留手動開啟／複製按鈕。一般瀏覽器不跳轉。手機系統可能禁止自動啟動 App，這時需點按鈕或 LINE 選單；不能保證所有手機無需操作。
 
 大廳、5PK、7PK 自帶 `shared/line-browser.js` 的相同副本；小瑪莉保留既有同類流程。參考：[LINE 官方外部瀏覽器參數](https://developers.line.biz/en/docs/line-login/using-line-url-scheme/#opening-url-in-external-browser)。
+
+## 遊戲內點數轉帳
+
+`shared/arcade-transfers.js` 提供三款遊戲共用的轉帳介面與 HTTP client。支援自己的跨遊戲帳戶及其他玩家（包含同遊戲），每筆 1～100,000 整數點。玩家先選轉入遊戲與收款人，再核對玩家編號、點數及轉出後餘額，最後確認送出。收款帳戶須先進入目標遊戲建立安全存檔。
+
+扣點與入帳由小瑪莉既有 Apps Script 中央協調器處理，各遊戲仍保有自己的原帳戶與積分。介面只顯示後端完成的結果，不直接寫入餘額；無法確認的請求會保存原編號，重整後可查詢或重試同一筆。LocalStorage 僅保存待確認的轉帳資料，沒有登入憑證。完整 API、永久防重複回執、故障恢復與接入方法見 [TRANSFER-CONTRACT.md](shared/TRANSFER-CONTRACT.md)。
+
+必須先部署三款後端相容更新、驗證中央轉帳及恢復工作，再啟用各遊戲入口。本大廳僅維護共用程式副本，不另外提供一套扣點服務。轉帳前端測試涵蓋上下限、身分切換、斷線重試、保留原編號及儲存失敗；後端與跨專案故障測試由各遊戲專案維護。
