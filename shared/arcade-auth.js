@@ -8,20 +8,39 @@ export const ARCADE_GAMES = [
 const googleSubject = user => user?.providerData?.find(p => p.providerId === 'google.com')?.uid || null;
 const failure = (code,message,details=[]) => Object.assign(new Error(message),{code,details});
 
-export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migrateLegacyDefault=false,onSyncStatus=()=>{}}) {
+export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migrateLegacyDefault=false,onSyncStatus=()=>{},initializationTimeoutMs=15000}) {
   if (!ARCADE_GAMES.some(game=>game.id===gameId)) throw new Error('Unknown arcade game');
   const entries = ARCADE_GAMES.map(game=>{
     const existing=appSdk.getApps().find(app=>app.name===game.id);
     if(existing && existing.options.apiKey!==game.config.apiKey) throw new Error('Arcade Firebase app configuration mismatch');
     const app=existing || appSdk.initializeApp(game.config,game.id);
     const auth=authSdk.getAuth(app);auth.languageCode='zh-TW';
-    return {...game,app,auth};
+    return {...game,app,auth,state:'loading',error:null};
   });
-  await Promise.all(entries.map(async entry=>{
-    await authSdk.setPersistence(entry.auth,authSdk.browserLocalPersistence);
-    await entry.auth.authStateReady();
-  }));
+  const observers=new Set();
+  const notify=()=>{for(const callback of observers){try{callback(sessions());}catch{/* UI callbacks do not own auth state. */}}};
+  const sessions=()=>entries.map(({id,title,auth,state,error})=>({id,title,user:state==='ready'?auth.currentUser:null,googleSubject:state==='ready'?googleSubject(auth.currentUser):null,loading:state==='loading',errorCode:error?.code||null}));
+  function bounded(promise,title){
+    let timer;
+    return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(failure('arcade/initialization-timeout',`${title} 登入狀態讀取逾時，請確認網路後重新整理。`)),initializationTimeoutMs);})]).finally(()=>clearTimeout(timer));
+  }
+  // Start all projects concurrently, but a slow secondary must not block play.
+  // Handle every background rejection; an unknown session is never signed-out.
+  for(const entry of entries){
+    entry.ready=(async()=>{
+      try{
+        await authSdk.setPersistence(entry.auth,authSdk.browserLocalPersistence);
+        await entry.auth.authStateReady();entry.state='ready';
+      }catch(error){entry.state='error';entry.error=error;}
+      notify();
+    })();
+  }
+  async function waitReady(entry){
+    await bounded(entry.ready,entry.title);
+    if(entry.state==='error') throw entry.error;
+  }
   const primary=entries.find(entry=>entry.id===gameId);
+  await waitReady(primary);
   // One existing OAuth client/redirect handler; separate Firebase identities.
   const googleEntry=entries.find(entry=>entry.id==='small-mary');
   // Older poker releases used [DEFAULT]. Copy only this project's session with
@@ -30,7 +49,7 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
     let legacyApp=appSdk.getApps().find(app=>app.name==='[DEFAULT]');
     if(!legacyApp) legacyApp=appSdk.initializeApp(primary.config);
     if(legacyApp.options.apiKey===primary.config.apiKey){
-      const legacy=authSdk.getAuth(legacyApp);await legacy.authStateReady();
+      const legacy=authSdk.getAuth(legacyApp);await bounded(legacy.authStateReady(),primary.title);
       if(!primary.auth.currentUser && legacy.currentUser) await authSdk.updateCurrentUser(primary.auth,legacy.currentUser);
       if(legacy.currentUser) await authSdk.signOut(legacy);
     }
@@ -41,10 +60,10 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
     try {onSyncStatus(detail);} catch {/* UI callbacks must not interrupt authentication. */}
     if(typeof globalThis.dispatchEvent==='function' && typeof CustomEvent==='function') globalThis.dispatchEvent(new CustomEvent('arcade-auth-status',{detail}));
   }
-  const sessions=()=>entries.map(({id,title,auth})=>({id,title,user:auth.currentUser,googleSubject:googleSubject(auth.currentUser)}));
   function watch(callback){
+    observers.add(callback);
     const unsubscribes=entries.map(({auth})=>authSdk.onAuthStateChanged(auth,()=>callback(sessions())));
-    return ()=>unsubscribes.forEach(unsubscribe=>unsubscribe());
+    return ()=>{observers.delete(callback);unsubscribes.forEach(unsubscribe=>unsubscribe());};
   }
   function signIn(){
     if(pending) return Promise.reject(failure('arcade/busy','登入同步中，請稍候。'));
@@ -54,6 +73,7 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
     let popup;
     try {popup=authSdk.signInWithPopup(googleEntry.auth,provider);} catch(error){pending=false;report('error');return Promise.reject(error);}
     return Promise.resolve(popup).then(async result=>{
+      await waitReady(googleEntry);
       const source=authSdk.GoogleAuthProvider.credentialFromResult(result);
       const subject=googleSubject(result.user);
       if(!source?.accessToken || !subject) throw failure('arcade/missing-credential','未取得共用登入授權，請重新登入。');
@@ -61,6 +81,7 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
       const credential=authSdk.GoogleAuthProvider.credential(null,source.accessToken);
       const targets=entries.filter(entry=>entry.id!==googleEntry.id);
       const results=await Promise.allSettled(targets.map(async entry=>{
+        await waitReady(entry);
         const linked=await authSdk.signInWithCredential(entry.auth,credential);
         if(googleSubject(linked.user)!==subject){
           await authSdk.signOut(entry.auth);
@@ -76,7 +97,7 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
     if(pending) throw failure('arcade/busy','登入同步中，請稍候再登出。');
     pending=true;report('signing-out');
     try {
-      const results=await Promise.allSettled(entries.map(entry=>authSdk.signOut(entry.auth)));
+      const results=await Promise.allSettled(entries.map(async entry=>{await waitReady(entry);await authSdk.signOut(entry.auth);}));
       const failed=results.flatMap((result,index)=>result.status==='rejected'?[{id:entries[index].id,title:entries[index].title}]:[]);
       if(failed.length) throw failure('arcade/partial-signout','部分遊戲尚未登出，請重試。',failed);
       report('signed-out');

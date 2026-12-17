@@ -54,3 +54,51 @@ test('concurrent sign-in and sign-out cannot race within the controller',async()
 test('sign-out attempts all projects even if one fails',async()=>{const f=fixture({failLogout:'small-mary'});const c=await createArcadeAuth(f);await assert.rejects(c.signOutAll(),{code:'arcade/partial-signout'});assert.equal(f.calls.filter(c=>c[0]==='logout').length,3);});
 test('watch unsubscribes all auth observers',async()=>{const f=fixture();const c=await createArcadeAuth(f);const stop=c.watch(s=>assert.equal(s.length,3));stop();assert.equal(f.calls.filter(c=>c[0]==='unwatch').length,3);});
 test('unknown game and conflicting config are rejected',async()=>{const f=fixture();await assert.rejects(createArcadeAuth({...f,gameId:'unknown'}));f.appSdk.initializeApp({apiKey:'wrong'},'small-mary');await assert.rejects(createArcadeAuth(f),/configuration mismatch/);});
+
+function holdInitialization(f,id){
+  let resolve,reject;
+  const wait=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  const original=f.authSdk.setPersistence;
+  f.authSdk.setPersistence=(auth,persistence)=>{original(auth,persistence);return auth.app.name===id?wait:Promise.resolve();};
+  return {resolve,reject};
+}
+test('a stalled secondary does not block primary and is not falsely signed out',async()=>{
+  const f=fixture(),held=holdInitialization(f,'golden-poker-7pk');
+  const c=await createArcadeAuth({...f,initializationTimeoutMs:50});
+  const snapshots=[];const stop=c.watch(s=>snapshots.push(s));
+  assert.equal(c.sessions()[2].loading,true);assert.equal(c.sessions()[0].loading,false);
+  f.auths.get('golden-poker-7pk').currentUser=f.user('golden-poker-7pk');
+  held.resolve();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(snapshots.at(-1)[2].googleSubject,'google-person');assert.equal(snapshots.at(-1)[2].loading,false);stop();
+});
+test('a failed secondary stays explicit without rejecting primary startup',async()=>{
+  const f=fixture(),held=holdInitialization(f,'golden-poker-7pk');const c=await createArcadeAuth(f);
+  held.reject({code:'auth/network-request-failed'});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(c.sessions()[2].errorCode,'auth/network-request-failed');assert.equal(c.sessions()[2].loading,false);
+  const p=c.signIn();f.completePopup();await assert.rejects(p,e=>e.code==='arcade/partial-sync'&&e.details[0].id==='golden-poker-7pk');
+});
+test('popup starts in click turn while secondary loads, without credential races',async()=>{
+  const f=fixture(),held=holdInitialization(f,'golden-poker-7pk');const c=await createArcadeAuth(f);
+  const p=c.signIn();assert.equal(f.calls.at(-1)[0],'popup');f.completePopup();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.calls.some(x=>x[0]==='credential'&&x[1]==='golden-poker-7pk'),false);
+  held.resolve();await p;assert.ok(c.sessions().every(s=>s.googleSubject));
+});
+test('primary initialization times out without starting login or losing an existing session',async()=>{
+  const f=fixture(),held=holdInitialization(f,'small-mary');
+  await assert.rejects(createArcadeAuth({...f,initializationTimeoutMs:5}),{code:'arcade/initialization-timeout'});
+  assert.equal(f.calls.some(x=>['popup','logout','credential'].includes(x[0])),false);held.resolve();
+});
+test('sign-out waits for restoration and cannot resurrect a late secondary session',async()=>{
+  const f=fixture(),held=holdInitialization(f,'golden-poker-7pk');const c=await createArcadeAuth(f);const p=c.signOutAll();
+  f.auths.get('golden-poker-7pk').currentUser=f.user('golden-poker-7pk');held.resolve();await p;
+  assert.ok(c.sessions().every(s=>!s.user&&!s.loading));
+});
+test('timed-out secondary sign-out stays partial and can be retried after recovery',async()=>{
+  const f=fixture(),held=holdInitialization(f,'golden-poker-7pk');const c=await createArcadeAuth({...f,initializationTimeoutMs:5});
+  await assert.rejects(c.signOutAll(),{code:'arcade/partial-signout'});
+  f.auths.get('golden-poker-7pk').currentUser=f.user('golden-poker-7pk');held.resolve();await c.signOutAll();assert.ok(c.sessions().every(s=>!s.user));
+});
+test('unsubscribe also stops background initialization notifications',async()=>{
+  const f=fixture(),held=holdInitialization(f,'golden-poker-7pk');const c=await createArcadeAuth(f);let count=0;
+  const stop=c.watch(()=>count++);stop();const before=count;held.resolve();await new Promise(resolve=>setImmediate(resolve));assert.equal(count,before);
+});
