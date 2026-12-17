@@ -28,3 +28,9 @@
 `npm test` 執行登入協調測試；`npm run serve` 開啟 http://127.0.0.1:4190/；`node scripts/build.mjs` 產出僅含公開網站檔案的 dist。推送 main 後 GitHub Actions 測試並發布 Pages。
 
 Firebase 參考：[Google sign-in](https://firebase.google.com/docs/auth/web/google-signin)、[Auth persistence](https://firebase.google.com/docs/auth/web/auth-state-persistence)。
+
+## LINE 開啟方式
+
+LINE 內點擊不帶參數的大廳網址，會在載入 Firebase 前顯示外部開啟提示並嘗試 Chrome。Android 使用 intent，iPhone 使用 Chrome scheme；1.5 秒後若尚未切換，改用附有 `openExternalBrowser=1` 的原網址。已有此標記不自動重跳，保留手動開啟／複製按鈕。一般瀏覽器不跳轉。手機系統可能禁止自動啟動 App，這時需點按鈕或 LINE 選單；不能保證所有手機無需操作。
+
+大廳、5PK、7PK 自帶 `shared/line-browser.js` 的相同副本；小瑪莉保留既有同類流程。參考：[LINE 官方外部瀏覽器參數](https://developers.line.biz/en/docs/line-login/using-line-url-scheme/#opening-url-in-external-browser)。

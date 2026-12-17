@@ -1,4 +1,5 @@
 import { createArcadeAuth } from './shared/arcade-auth.js?v=1';
+import { mountLineHandoff } from './shared/line-browser.js?v=1';
 const $=id=>document.getElementById(id);
 let arcade,busy=false,lastSessions=[];
 function render(sessions=lastSessions){
@@ -31,6 +32,12 @@ $('logout').onclick=async()=>{
   try{await arcade.signOutAll();}catch(error){showError(error);}finally{busy=false;render(arcade.sessions());}
 };
 async function boot(){
+  if(mountLineHandoff()){
+    $('account-status').textContent='請在外部瀏覽器使用 Google 共用登入。';
+    $('login').textContent='請用外部瀏覽器開啟';
+    document.querySelectorAll('[data-session]').forEach(el=>el.textContent='外部瀏覽器開啟後可登入');
+    return;
+  }
   try{
     const base='https://www.gstatic.com/firebasejs/13.5.0/';
     const [appSdk,authSdk]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js')]);
