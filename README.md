@@ -11,6 +11,8 @@
 
 三款保留各自 Firebase 專案、UID、資料庫、安全規則及積分。`shared/arcade-auth.js` 使用一次 Google popup 取得的 access token，在記憶體中呼叫各專案的 `signInWithCredential`。不傳 URL token、不自行儲存 OAuth token、不共用積分。
 
+必要後台設定：三個 Google provider 使用小瑪莉既有 OAuth client；所有 popup 統一透過 `small-mary-vincenttuan.firebaseapp.com` 處理。Google client secret 僅留在 Firebase provider 設定，絕不放進網站原始碼。使用各專案原本不同的 OAuth client 會造成 `auth/invalid-credential`。此設定需完成後才能宣稱三站共用登入可用。
+
 各專案自帶相同模組副本，以相同名稱初始化 Firebase app：`small-mary`、`golden-poker-5pk`、`golden-poker-7pk`。全部明確使用 `browserLocalPersistence`。同一 origin (`https://vincenttuan.github.io`) 下各路徑共享各自的具名 Firebase session。
 
 整合 API：`await createArcadeAuth({appSdk,authSdk,gameId,migrateLegacyDefault,onSyncStatus})` 回傳 `{app,auth,signIn,signOutAll,sessions,watch}`。`signIn()` 必須直接在按鈕點擊事件內呼叫，完成 Promise 後才提示可切換。任何部分失敗都要顯示 `error.message`，避免誤報三款完成。`signOutAll()` 一併登出三款。

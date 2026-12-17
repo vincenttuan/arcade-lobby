@@ -22,6 +22,8 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
     await entry.auth.authStateReady();
   }));
   const primary=entries.find(entry=>entry.id===gameId);
+  // One existing OAuth client/redirect handler; separate Firebase identities.
+  const googleEntry=entries.find(entry=>entry.id==='small-mary');
   // Older poker releases used [DEFAULT]. Copy only this project's session with
   // the official API, then clear the old slot so sign-out cannot resurrect it.
   if(migrateLegacyDefault){
@@ -50,14 +52,14 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
     const provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
     // Start the popup in the user's click handler, before any await.
     let popup;
-    try {popup=authSdk.signInWithPopup(primary.auth,provider);} catch(error){pending=false;report('error');return Promise.reject(error);}
+    try {popup=authSdk.signInWithPopup(googleEntry.auth,provider);} catch(error){pending=false;report('error');return Promise.reject(error);}
     return Promise.resolve(popup).then(async result=>{
       const source=authSdk.GoogleAuthProvider.credentialFromResult(result);
       const subject=googleSubject(result.user);
       if(!source?.accessToken || !subject) throw failure('arcade/missing-credential','未取得共用登入授權，請重新登入。');
       // Access-token-only avoids carrying a project-specific ID-token audience.
       const credential=authSdk.GoogleAuthProvider.credential(null,source.accessToken);
-      const targets=entries.filter(entry=>entry.id!==gameId);
+      const targets=entries.filter(entry=>entry.id!==googleEntry.id);
       const results=await Promise.allSettled(targets.map(async entry=>{
         const linked=await authSdk.signInWithCredential(entry.auth,credential);
         if(googleSubject(linked.user)!==subject){
@@ -67,7 +69,7 @@ export async function createArcadeAuth({appSdk,authSdk,gameId='small-mary',migra
       }));
       const failed=results.flatMap((result,index)=>result.status==='rejected'?[{id:targets[index].id,title:targets[index].title,code:result.reason?.code||'auth/network-request-failed'}]:[]);
       if(failed.length) throw failure('arcade/partial-sync',`${failed.map(game=>game.title).join('、')} 尚未完成登入，請回大廳重試。`,failed);
-      report('ready');return result;
+      report('ready');return {...result,user:primary.auth.currentUser};
     }).catch(error=>{report(error.code==='arcade/partial-sync'?'partial':'error',error.details||[]);throw error;}).finally(()=>{pending=false;});
   }
   async function signOutAll(){

@@ -26,8 +26,8 @@ test('one popup creates three persistent named sessions without changing project
   assert.equal(new Set(hub.sessions().map(s=>s.googleSubject)).size,1);assert.equal(new Set(hub.sessions().map(s=>s.user.uid)).size,3);
   assert.deepEqual(statuses,['syncing','ready']);
 });
-test('each game can be the initial Google login',async()=>{
-  for(const game of ARCADE_GAMES){const f=fixture();const c=await createArcadeAuth({...f,gameId:game.id});const p=c.signIn();f.completePopup();await p;assert.equal(f.calls.find(c=>c[0]==='popup')[1],game.id);assert.equal(c.sessions().filter(s=>s.user).length,3);}
+test('each game starts the central popup and receives its own Firebase user',async()=>{
+  for(const game of ARCADE_GAMES){const f=fixture();const c=await createArcadeAuth({...f,gameId:game.id});const p=c.signIn();f.completePopup();const result=await p;assert.equal(f.calls.find(c=>c[0]==='popup')[1],'small-mary');assert.equal(c.sessions().filter(s=>s.user).length,3);assert.equal(result.user.uid,'uid-'+game.id);}
 });
 test('legacy poker session migrates without signing in again and cannot resurrect after logout',async()=>{
   const old={uid:'preserved-id',providerData:[{providerId:'google.com',uid:'google-person'}]};
