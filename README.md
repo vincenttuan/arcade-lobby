@@ -1,0 +1,28 @@
+# 經典遊戲大廳
+
+小瑪莉、金撲克 5PK、金撲克 7PK 的共用入口與 Google 登入。
+
+- 大廳：https://vincenttuan.github.io/arcade-lobby/
+- 小瑪莉：https://vincenttuan.github.io/small-mary/player.html?openExternalBrowser=1
+- 5PK：https://vincenttuan.github.io/golden-poker-5pk/
+- 7PK：https://vincenttuan.github.io/golden-poker-7pk/
+
+## 共用登入契約
+
+三款保留各自 Firebase 專案、UID、資料庫、安全規則及積分。`shared/arcade-auth.js` 使用一次 Google popup 取得的 access token，在記憶體中呼叫各專案的 `signInWithCredential`。不傳 URL token、不自行儲存 OAuth token、不共用積分。
+
+各專案自帶相同模組副本，以相同名稱初始化 Firebase app：`small-mary`、`golden-poker-5pk`、`golden-poker-7pk`。全部明確使用 `browserLocalPersistence`。同一 origin (`https://vincenttuan.github.io`) 下各路徑共享各自的具名 Firebase session。
+
+整合 API：`await createArcadeAuth({appSdk,authSdk,gameId,migrateLegacyDefault,onSyncStatus})` 回傳 `{app,auth,signIn,signOutAll,sessions,watch}`。`signIn()` 必須直接在按鈕點擊事件內呼叫，完成 Promise 後才提示可切換。任何部分失敗都要顯示 `error.message`，避免誤報三款完成。`signOutAll()` 一併登出三款。
+
+5PK/7PK 原 `[DEFAULT]` session 透過官方 `updateCurrentUser` 遷移到同一 apiKey 的具名 app，完成後清除 legacy session。此操作只改本機儲存位置，不遷移帳號或資料。小瑪莉原有 app name 不變。
+
+升級前僅登入其中一款的玩家，需要一次 Google 登入為其他專案建立 session；不能從既有 Firebase ID token 還原 Google OAuth credential。不同瀏覽器、無痕視窗、裝置及 LINE 內嵌瀏覽器不共用登入。大廳會列出每款狀態；登入異常不阻擋直接遊戲連結。
+
+遊戲可用性以各站維護狀態為準。大廳不寫入玩家、排行榜或計分資料。預覽是遊戲 UI 截圖，未包含姓名或帳號資訊。
+
+## 開發與部署
+
+`npm test` 執行登入協調測試；`npm run serve` 開啟 http://127.0.0.1:4190/；`node scripts/build.mjs` 產出僅含公開網站檔案的 dist。推送 main 後 GitHub Actions 測試並發布 Pages。
+
+Firebase 參考：[Google sign-in](https://firebase.google.com/docs/auth/web/google-signin)、[Auth persistence](https://firebase.google.com/docs/auth/web/auth-state-persistence)。
