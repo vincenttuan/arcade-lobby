@@ -78,7 +78,7 @@ function usageLog_(gameId,key,events,result) {
     asOf:result.asOf||Date.now(),count:result.count,atLeast:result.isLowerBound,reason:result.reason}));} catch(ignore) {}
 }
 function usageRecord_(input,diagnostic) {
-  var key,events,lock,locked=false,result;
+  var key,events,lock,locked=false,result,aggregateRecorded=false;
   try {
     if(!input||ARCADE_USAGE_GAMES_.indexOf(input.gameId)<0) return usageUnavailable_('invalid-input');
     var subject=diagnostic?input.runId:input.googleSubject;
@@ -95,7 +95,7 @@ function usageRecord_(input,diagnostic) {
     var now=Date.now(),properties=PropertiesService.getScriptProperties();
     // All actual attempts count, even when verification failed. Aggregate errors
     // never erase a personal warning or affect a committed game result.
-    if(!diagnostic){try{quotaRecordLocked_(properties,'q2:',input.gameId,events,input.quotaExhausted===true,now);}catch(ignore){}}
+    if(!diagnostic){try{quotaRecordLocked_(properties,'q2:',input.gameId,events,input.quotaExhausted===true,now);aggregateRecorded=true;}catch(ignore){}}
     if(!subjectValid){result=usageUnavailable_('identity-unavailable');return result;}
     var raw=properties.getProperty(key);
     var previous=usageDecode_(raw),merged=usageMerge_(previous,events,now);
@@ -104,12 +104,13 @@ function usageRecord_(input,diagnostic) {
     result=usageSnapshot_(merged,now);return result;
   } catch(error) {result=usageUnavailable_('storage-unavailable');return result;}
   finally {
+    if(result&&!diagnostic)result.aggregateRecorded=aggregateRecorded;
     if(locked){try {lock.releaseLock();} catch(ignore) {}}
     if(key&&events)usageLog_(input.gameId,key,events,result||usageUnavailable_('storage-unavailable'));
   }
 }
 /** Record one verified execution's attempts; invoke at most once, never retry. */
-function recordUsage(input) { return usageRecord_(input,false); }
+function recordUsage(input) { var result=usageRecord_(input,false);if(typeof result.aggregateRecorded!=='boolean')result.aggregateRecorded=false;return result; }
 /** Editor-only integration probes use a separate namespace, never player counters. */
 function recordDiagnosticUsage(input) { return usageRecord_(input,true); }
 

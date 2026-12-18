@@ -81,7 +81,7 @@ test('minute boundary retains up to 59 extra seconds then expires without writin
  f.now=start+DAY+60000;assert.equal(f.c.getQuotaSummary().recordedTotal,0);assert.equal(f.counts.writes,before);
 });
 test('corrupt aggregate remains unavailable and cannot erase independent personal warning',()=>{
- const f=fixture();f.record('a',1000);f.db.set('q2:small-mary','broken');const warning=f.record('a',1);assert.equal(warning.warning,true);assert.equal(f.db.get('q2:small-mary'),'broken');
+ const f=fixture();const initial=f.record('a',1000);assert.equal(initial.aggregateRecorded,true);f.db.set('q2:small-mary','broken');const warning=f.record('a',1);assert.equal(warning.warning,true);assert.equal(warning.aggregateRecorded,false);assert.equal(f.db.get('q2:small-mary'),'broken');
  const s=f.c.getQuotaSummary();assert.equal(s.recordedTotal,null);assert.equal(s.referenceRemaining,null);assert.equal(s.games[0].status,'unavailable');
  f.busy=true;assert.equal(f.c.getQuotaSummary().status,'unavailable');assert.equal(f.locked,false);
 });
