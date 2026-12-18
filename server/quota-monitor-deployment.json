@@ -1,0 +1,23 @@
+{
+  "identifier": "ArcadeUsage",
+  "libraryId": "1up9N2Fvadgl-_dZxBXxoJSpTbIFiH_6o6We62z3m3iEvYGoSTddHvCEd",
+  "version": "3",
+  "developmentMode": false,
+  "sourceCommit": "1c930077c6c3f6f732d0d11cfda8eb88ea65a50d",
+  "deployedAt": "2026-12-18T18:22:00+08:00",
+  "pureVerification": {"verified": true, "urlFetchCalls": 0, "propertiesCalls": 0, "executedVersion": "2", "note": "Version 3 adds only server-side aggregateRecorded reporting; the pure codec is unchanged. Local suite: 78 passing tests."},
+  "diagnosticRunId": "quota-monitor-20261218-1822-v3",
+  "consumerVerification": {
+    "small-mary": {"at": "2026-12-18T18:26:17+08:00", "increment": 600, "recordedTotal": 600, "urlFetchCalls": 0},
+    "golden-poker-5pk": {"at": "2026-12-18T18:27:08+08:00", "increment": 300, "recordedTotal": 900, "urlFetchCalls": 0},
+    "golden-poker-7pk": {"at": "2026-12-18T18:28:01+08:00", "increment": 100, "recordedTotal": 1000, "urlFetchCalls": 0}
+  },
+  "consumerDeployments": {
+    "small-mary": {"version": 14, "at": "2026-12-18T18:29:00+08:00", "sourceCommit": "ffc8302b654aeed474eec8f15715708417c05651", "quotaMonitorVersion": 2, "releaseCommit": "d8f113f493482d76896862faba9d3e33480b2244", "pagesRun": "50276691086"},
+    "golden-poker-5pk": {"version": 13, "at": "2026-12-18T18:29:00+08:00", "sourceCommit": "670311e4834c3a471bac2dcd0bc5343b5589dbe4", "releaseCommit": "0f167ca762994fae52a95a08132f22372fe6a470", "pagesRun": "50276601725"},
+    "golden-poker-7pk": {"version": 8, "at": "2026-12-18T18:29:00+08:00", "sourceCommit": "ca5aa96", "releaseCommit": "99ae6356dbef67cc8027ca966f558da6cd613e34", "pagesRun": "50276516861"}
+  },
+  "validationScope": "Isolated diagnostic namespace only; no real-player changes. No extra URL Fetch for aggregate reporting.",
+  "uiVerification": {"viewportWidth": 360, "syntheticStates": ["insufficient-window", "mature-reference", "stale-after-failure", "cleared-on-logout"], "horizontalOverflow": false, "consoleErrors": 0},
+  "productionQueryVerification": {"date": "2026-12-18", "timeZone": "Asia/Taipei", "manualAttempts": 1, "result": "typed-google-daily-quota-error", "freshSummaryReceived": false, "retried": false, "note": "Production UI correctly displayed unavailable verification/latest usage. Successful authenticated summary retrieval remains unverified until Google quota permits it; no auth bypass or repeated probe."}
+}

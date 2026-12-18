@@ -70,3 +70,11 @@ LINE 內點擊不帶參數的大廳網址，會在載入 Firebase 前顯示外�
 私有 `ArcadeUsage` Apps Script Library 共用 ScriptProperties 與短鎖，一般既有帳號的每次回報增加一次屬性讀取及一次寫入，零 URL Fetch；首次身分另有容量掃描。保留最新 1,000 筆時間足以精確判定門檻，超過時顯示「至少 1,000」，不聲稱為 Google 的完整帳單計數。平台硬終止、儲存或短鎖失敗可能漏記；統計失敗不影響已完成的遊戲結果。
 
 共用介面與整合規格見 [USAGE-CONTRACT.md](shared/USAGE-CONTRACT.md)，固定 Library 版本與隔離驗收記錄見 [usage-deployment.json](server/usage-deployment.json)。各遊戲保留原有 Firebase 專案、Google 登入與計分服務；此功能不啟用跨站轉帳或背景排程。
+
+## 監控頁的免費用量估算
+
+[小瑪莉監控頁](https://vincenttuan.github.io/small-mary/monitor.html) 提供開發者手動查詢三款遊戲的已記錄外連嘗試、各站分量、統計時間及最近一次 Google 日額度耗盡回報。查詢使用小瑪莉登入驗證，通常增加一次 Google URL Fetch，沒有資料庫寫入、輪詢或自動重試。查詢失敗保留上次資料並標示過期；登出或切換帳號會清除畫面資料。
+
+Google 沒有提供 URL Fetch 實際剩餘查詢 API，因此實際剩餘永遠標為未知。三款都開始收集滿 24 小時後，才顯示以一般帳戶 20,000 次上限減去已記錄用量的參考估算。統計使用分鐘桶，左側邊界可能多含最多 59 秒；此滾動視窗不等於 Google 的重設週期。未接入腳本、編輯器維護、平台硬終止與漏報仍可能消耗配額，不能把估算當成可用保證。
+
+Library v3 另以三個固定站點記錄總量，包含未通過登入驗證的匿名外連，不套用個人 1,000 次截斷。匿名數字不歸給任何玩家；聚合統計只由驗證通過的開發者查詢。每次非空回報增加一次 Properties 讀取和一次寫入，零新增 URL Fetch；個人提醒的屬性成本另計。統計故障不影響遊戲結果。完整契約見 [QUOTA-MONITOR-CONTRACT.md](shared/QUOTA-MONITOR-CONTRACT.md)，部署及隔離驗收見 [quota-monitor-deployment.json](server/quota-monitor-deployment.json)。
