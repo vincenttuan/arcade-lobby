@@ -1,0 +1,22 @@
+{
+  "identifier": "ArcadeUsage",
+  "libraryId": "1up9N2Fvadgl-_dZxBXxoJSpTbIFiH_6o6We62z3m3iEvYGoSTddHvCEd",
+  "version": "1",
+  "developmentMode": false,
+  "sourceCommit": "c28796f",
+  "access": "existing owner only; no sharing grant or Web App",
+  "deployedAt": "2026-12-18T17:49:00+08:00",
+  "pureVerification": { "verified": true, "urlFetchCalls": 0, "propertiesCalls": 0, "playerDataModified": false },
+  "diagnosticRunId": "usage-integration-20261218-1750-v1",
+  "consumerVerification": {
+    "runId": "usage-integration-20261218-1750-v1",
+    "namespace": "diagnostic only",
+    "steps": [
+      { "gameId": "small-mary", "added": 600, "combined": 600, "warning": false, "asOf": 1797587584823 },
+      { "gameId": "golden-poker-5pk", "added": 300, "combined": 900, "warning": false, "asOf": 1797587627196 },
+      { "gameId": "golden-poker-7pk", "added": 100, "combined": 1000, "warning": true, "asOf": 1797587724544 }
+    ],
+    "urlFetchCalls": 0,
+    "playerDataModified": false
+  }
+}
